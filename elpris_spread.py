@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta
 import json
 import urllib.request
+import urllib.error
 
 AREA = "SE3"  # Ändra till SE1, SE2, SE3 eller SE4 vid behov
 INCLUDE_MOMS = False  # Sätt till True för att lägga på 25 % moms
@@ -16,6 +17,7 @@ HEADERS = {
 }
 
 today = date.today()
+end = today + timedelta(days=1)
 start = today.replace(day=1)
 factor = 1.25 if INCLUDE_MOMS else 1.0
 
@@ -25,7 +27,7 @@ print(f"{'Datum':<12} {'Lägst (tid)':<22} {'Högst (tid)':<22} {'Spread':>10}")
 print("-" * 69)
 
 current = start
-while current <= today:
+while current <= end:
   url = (
       f"https://www.elprisetjustnu.se/api/v1/prices/"
       f"{current.year}/{current:%m}-{current:%d}_{AREA}.json"
@@ -51,6 +53,9 @@ while current <= today:
         f"{high_price:>6.3f} kr ({high_time})    "
         f"{spread:>6.3f} kr"
     )
+  except urllib.error.HTTPError as exc:
+    if not (current > today and exc.code == 404):
+      print(f"{current:%Y-%m-%d}   Kunde inte hämta data ({exc})")
   except Exception as exc:
     print(f"{current:%Y-%m-%d}   Kunde inte hämta data ({exc})")
 
