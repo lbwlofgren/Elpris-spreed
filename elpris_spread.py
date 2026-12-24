@@ -53,7 +53,6 @@ while current <= end:
   ])
   url = "https://" + host + "/" + path
   try:
-  try:
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=15) as resp:
       slots = json.loads(resp.read().decode("utf-8"))
