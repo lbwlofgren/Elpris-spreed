@@ -16,15 +16,19 @@ HEADERS = {
     "Accept-Language": "sv-SE,sv;q=0.9,en;q=0.8",
 }
 
-def calc_spread(slots, factor):
+def calc_stats(slots, factor):
   if not slots:
     return None
-  low = min(s["SEK_per_kWh"] for s in slots) * factor
-  high = max(s["SEK_per_kWh"] for s in slots) * factor
-  return high - low
+  low_slot = min(slots, key=lambda s: s["SEK_per_kWh"])
+  high_slot = max(slots, key=lambda s: s["SEK_per_kWh"])
+  low_p = low_slot["SEK_per_kWh"] * factor
+  high_p = high_slot["SEK_per_kWh"] * factor
+  low_t = datetime.fromisoformat(low_slot["time_start"]).strftime("%H:%M")
+  high_t = datetime.fromisoformat(high_slot["time_start"]).strftime("%H:%M")
+  return low_p, low_t, high_p, high_t, high_p - low_p
 
 def fmt_kr(value):
-  return f"{value:>6.3f} kr" if value is not None else "    saknas"
+  return f"{value:>6.3f} kr"
 
 today = date.today()
 start = today.replace(day=1)
@@ -33,9 +37,12 @@ total_days = (end - start).days + 1
 factor = 1.25 if INCLUDE_MOMS else 1.0
 
 unit = "kr/kWh inkl. moms" if INCLUDE_MOMS else "kr/kWh exkl. moms"
-print(f"15-minutersspread {AREA} ({start:%Y-%m}) – {unit}")
-print(f"{'Datum':<12} {'00:00-11:59':>12} {'12:00-23:59':>12} {'Total':>12}")
-print("-" * 51)
+print(f"15-minuterspriser {AREA} ({start:%Y-%m}) – {unit}")
+print(
+    f"{'Datum':<11} {'Lägst (tid)':<19} {'Högst (tid)':<19} "
+    f"{'00-11:59':>10} {'12-23:59':>10} {'Total':>10}"
+)
+print("-" * 84)
 
 host = "www." + "elprisetjustnu" + ".se"
 for offset in range(total_days):
@@ -60,18 +67,25 @@ for offset in range(total_days):
         s for s in slots if datetime.fromisoformat(s["time_start"]).hour >= 12
     ]
 
-    fm_spread = calc_spread(fm_slots, factor)
-    em_spread = calc_spread(em_slots, factor)
-    tot_spread = calc_spread(slots, factor)
+    fm_stats = calc_stats(fm_slots, factor)
+    em_stats = calc_stats(em_slots, factor)
+    tot_stats = calc_stats(slots, factor)
 
-    print(
-        f"{current:%Y-%m-%d}   "
-        f"{fmt_kr(fm_spread):>12} "
-        f"{fmt_kr(em_spread):>12} "
-        f"{fmt_kr(tot_spread):>12}"
-    )
+    if tot_stats is None:
+      print(f"{current:%Y-%m-%d}  Ingen data")
+    else:
+      low_p, low_t, high_p, high_t, tot_spread = tot_stats
+      fm_str = fmt_kr(fm_stats[4]) if fm_stats else "    saknas"
+      em_str = fmt_kr(em_stats[4]) if em_stats else "    saknas"
+      tot_str = fmt_kr(tot_spread)
+      print(
+          f"{current:%Y-%m-%d}  "
+          f"{low_p:>6.3f} kr ({low_t})  "
+          f"{high_p:>6.3f} kr ({high_t})  "
+          f"{fm_str:>10} {em_str:>10} {tot_str:>10}"
+      )
   except urllib.error.HTTPError as exc:
     if not (current > today and exc.code == 404):
-      print(f"{current:%Y-%m-%d}   Kunde inte hämta data ({exc})")
+      print(f"{current:%Y-%m-%d}  Kunde inte hämta data ({exc})")
   except Exception as exc:
-    print(f"{current:%Y-%m-%d}   Kunde inte hämta data ({exc})")
+    print(f"{current:%Y-%m-%d}  Kunde inte hämta data ({exc})")
