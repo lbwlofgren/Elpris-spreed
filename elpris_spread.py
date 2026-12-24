@@ -16,7 +16,6 @@ HEADERS = {
     "Accept-Language": "sv-SE,sv;q=0.9,en;q=0.8",
 }
 
-
 def calc_spread(slots, factor):
   if not slots:
     return None
@@ -24,14 +23,13 @@ def calc_spread(slots, factor):
   high = max(s["SEK_per_kWh"] for s in slots) * factor
   return high - low
 
-
 def fmt_kr(value):
   return f"{value:>6.3f} kr" if value is not None else "    saknas"
-
 
 today = date.today()
 start = today.replace(day=1)
 end = today + timedelta(days=1)
+total_days = (end - start).days + 1
 factor = 1.25 if INCLUDE_MOMS else 1.0
 
 unit = "kr/kWh inkl. moms" if INCLUDE_MOMS else "kr/kWh exkl. moms"
@@ -39,11 +37,9 @@ print(f"15-minutersspread {AREA} ({start:%Y-%m}) – {unit}")
 print(f"{'Datum':<12} {'00:00-11:59':>12} {'12:00-23:59':>12} {'Total':>12}")
 print("-" * 51)
 
-current = start
-while current <= end:
-  current = start
-while current <= end:
-  host = "www." + "elprisetjustnu" + ".se"
+host = "www." + "elprisetjustnu" + ".se"
+for offset in range(total_days):
+  current = start + timedelta(days=offset)
   path = "/".join([
       "api",
       "v1",
@@ -79,5 +75,3 @@ while current <= end:
       print(f"{current:%Y-%m-%d}   Kunde inte hämta data ({exc})")
   except Exception as exc:
     print(f"{current:%Y-%m-%d}   Kunde inte hämta data ({exc})")
-
-  current += timedelta(days=1)
