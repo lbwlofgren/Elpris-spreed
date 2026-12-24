@@ -16,19 +16,21 @@ HEADERS = {
     "Accept-Language": "sv-SE,sv;q=0.9,en;q=0.8",
 }
 
+
 def calc_stats(slots, factor):
   if not slots:
     return None
-  low_slot = min(slots, key=lambda s: s["SEK_per_kWh"])
-  high_slot = max(slots, key=lambda s: s["SEK_per_kWh"])
-  low_p = low_slot["SEK_per_kWh"] * factor
-  high_p = high_slot["SEK_per_kWh"] * factor
-  low_t = datetime.fromisoformat(low_slot["time_start"]).strftime("%H:%M")
-  high_t = datetime.fromisoformat(high_slot["time_start"]).strftime("%H:%M")
-  return low_p, low_t, high_p, high_t, high_p - low_p
+  low_p = min(s["SEK_per_kWh"] for s in slots) * factor
+  high_p = max(s["SEK_per_kWh"] for s in slots) * factor
+  return low_p, high_p, high_p - low_p
 
-def fmt_kr(value):
-  return f"{value:>6.3f} kr"
+
+def fmt_part(stats):
+  if stats is None:
+    return "saknas"
+  low_p, high_p, spread = stats
+  return f"{low_p:.3f}/{high_p:.3f}, {spread:.3f}"
+
 
 today = date.today()
 start = today.replace(day=1)
@@ -39,10 +41,10 @@ factor = 1.25 if INCLUDE_MOMS else 1.0
 unit = "kr/kWh inkl. moms" if INCLUDE_MOMS else "kr/kWh exkl. moms"
 print(f"15-minuterspriser {AREA} ({start:%Y-%m}) – {unit}")
 print(
-    f"{'Datum':<11} {'Lägst (tid)':<19} {'Högst (tid)':<19} "
-    f"{'00-11:59':>10} {'12-23:59':>10} {'Total':>10}"
+    f"{'Datum':<10} | {'00:00-11:59 (lägst/högst, spread)':<33} | "
+    f"{'12:00-23:59 (lägst/högst, spread)':<33} | Dygnsspread"
 )
-print("-" * 84)
+print("-" * 95)
 
 host = "www." + "elprisetjustnu" + ".se"
 for offset in range(total_days):
@@ -72,20 +74,16 @@ for offset in range(total_days):
     tot_stats = calc_stats(slots, factor)
 
     if tot_stats is None:
-      print(f"{current:%Y-%m-%d}  Ingen data")
+      print(f"{current:%Y-%m-%d} | Ingen data")
     else:
-      low_p, low_t, high_p, high_t, tot_spread = tot_stats
-      fm_str = fmt_kr(fm_stats[4]) if fm_stats else "    saknas"
-      em_str = fmt_kr(em_stats[4]) if em_stats else "    saknas"
-      tot_str = fmt_kr(tot_spread)
       print(
-          f"{current:%Y-%m-%d}  "
-          f"{low_p:>6.3f} kr ({low_t})  "
-          f"{high_p:>6.3f} kr ({high_t})  "
-          f"{fm_str:>10} {em_str:>10} {tot_str:>10}"
+          f"{current:%Y-%m-%d} | "
+          f"{fmt_part(fm_stats):<33} | "
+          f"{fmt_part(em_stats):<33} | "
+          f"{tot_stats[2]:.3f}"
       )
   except urllib.error.HTTPError as exc:
     if not (current > today and exc.code == 404):
-      print(f"{current:%Y-%m-%d}  Kunde inte hämta data ({exc})")
+      print(f"{current:%Y-%m-%d} | Kunde inte hämta data ({exc})")
   except Exception as exc:
-    print(f"{current:%Y-%m-%d}  Kunde inte hämta data ({exc})")
+    print(f"{current:%Y-%m-%d} | Kunde inte hämta data ({exc})")
