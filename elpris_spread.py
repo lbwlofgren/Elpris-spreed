@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 import json
-import urllib.request
 import urllib.error
+import urllib.request
 
 AREA = "SE3"  # Ändra till SE1, SE2, SE3 eller SE4 vid behov
 INCLUDE_MOMS = False  # Sätt till True för att lägga på 25 % moms
@@ -16,20 +16,33 @@ HEADERS = {
     "Accept-Language": "sv-SE,sv;q=0.9,en;q=0.8",
 }
 
+
+def calc_spread(slots, factor):
+  if not slots:
+    return None
+  low = min(s["SEK_per_kWh"] for s in slots) * factor
+  high = max(s["SEK_per_kWh"] for s in slots) * factor
+  return high - low
+
+
+def fmt_kr(value):
+  return f"{value:>6.3f} kr" if value is not None else "    saknas"
+
+
 today = date.today()
-end = today + timedelta(days=1)
 start = today.replace(day=1)
+end = today + timedelta(days=1)
 factor = 1.25 if INCLUDE_MOMS else 1.0
 
 unit = "kr/kWh inkl. moms" if INCLUDE_MOMS else "kr/kWh exkl. moms"
-print(f"15-minuterspriser {AREA} ({start:%Y-%m}) – {unit}")
-print(f"{'Datum':<12} {'Lägst (tid)':<22} {'Högst (tid)':<22} {'Spread':>10}")
-print("-" * 69)
+print(f"15-minutersspread {AREA} ({start:%Y-%m}) – {unit}")
+print(f"{'Datum':<12} {'00:00-11:59':>12} {'12:00-23:59':>12} {'Total':>12}")
+print("-" * 51)
 
 current = start
 while current <= end:
   url = (
-      f"https://www.elprisetjustnu.se/api/v1/prices/"
+      f"https://elprisetjustnu.se"
       f"{current.year}/{current:%m}-{current:%d}_{AREA}.json"
   )
   try:
@@ -37,21 +50,22 @@ while current <= end:
     with urllib.request.urlopen(req, timeout=15) as resp:
       slots = json.loads(resp.read().decode("utf-8"))
 
-    low = min(slots, key=lambda s: s["SEK_per_kWh"])
-    high = max(slots, key=lambda s: s["SEK_per_kWh"])
+    fm_slots = [
+        s for s in slots if datetime.fromisoformat(s["time_start"]).hour < 12
+    ]
+    em_slots = [
+        s for s in slots if datetime.fromisoformat(s["time_start"]).hour >= 12
+    ]
 
-    low_price = low["SEK_per_kWh"] * factor
-    high_price = high["SEK_per_kWh"] * factor
-    spread = high_price - low_price
-
-    low_time = datetime.fromisoformat(low["time_start"]).strftime("%H:%M")
-    high_time = datetime.fromisoformat(high["time_start"]).strftime("%H:%M")
+    fm_spread = calc_spread(fm_slots, factor)
+    em_spread = calc_spread(em_slots, factor)
+    tot_spread = calc_spread(slots, factor)
 
     print(
         f"{current:%Y-%m-%d}   "
-        f"{low_price:>6.3f} kr ({low_time})    "
-        f"{high_price:>6.3f} kr ({high_time})    "
-        f"{spread:>6.3f} kr"
+        f"{fmt_kr(fm_spread):>12} "
+        f"{fmt_kr(em_spread):>12} "
+        f"{fmt_kr(tot_spread):>12}"
     )
   except urllib.error.HTTPError as exc:
     if not (current > today and exc.code == 404):
