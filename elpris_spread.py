@@ -41,10 +41,18 @@ print("-" * 51)
 
 current = start
 while current <= end:
-  url = (
-      f"https://elprisetjustnu.se"
-      f"{current.year}/{current:%m}-{current:%d}_{AREA}.json"
-  )
+  current = start
+while current <= end:
+  host = "www." + "elprisetjustnu" + ".se"
+  path = "/".join([
+      "api",
+      "v1",
+      "prices",
+      str(current.year),
+      f"{current:%m}-{current:%d}_{AREA}.json",
+  ])
+  url = "https://" + host + "/" + path
+  try:
   try:
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=15) as resp:
