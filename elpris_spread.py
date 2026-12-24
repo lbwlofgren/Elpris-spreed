@@ -75,16 +75,16 @@ for offset in range(total_days):
     tot_stats = calc_stats(slots, factor)
 
     if tot_stats is None:
-      print(f"{current:%Y-%m-%d} | Ingen data")
+      print(f"{current:%Y-%m-%d} | Ingen data\n")
     else:
       print(
           f"{current:%Y-%m-%d} | "
           f"{fmt_part(fm_stats):<36} | "
           f"{fmt_part(em_stats):<36} | "
-          f"{tot_stats[4]:.3f}"
+          f"{tot_stats[4]:.3f}\n"
       )
   except urllib.error.HTTPError as exc:
     if not (current > today and exc.code == 404):
-      print(f"{current:%Y-%m-%d} | Kunde inte hämta data ({exc})")
+      print(f"{current:%Y-%m-%d} | Kunde inte hämta data ({exc})\n")
   except Exception as exc:
-    print(f"{current:%Y-%m-%d} | Kunde inte hämta data ({exc})")
+    print(f"{current:%Y-%m-%d} | Kunde inte hämta data ({exc})\n")
